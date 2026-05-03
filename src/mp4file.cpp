@@ -34,6 +34,49 @@ namespace mp4v2 { namespace impl {
 
 ///////////////////////////////////////////////////////////////////////////////
 
+static void FreeH264ParameterSetArray( uint8_t** ppHeaders, uint32_t* pHeaderSizes )
+{
+    if (ppHeaders != NULL && pHeaderSizes != NULL) {
+        for (uint32_t i = 0; pHeaderSizes[i] != 0; ++i) {
+            free(ppHeaders[i]);
+        }
+    }
+
+    free(ppHeaders);
+    free(pHeaderSizes);
+}
+
+static void ReadH264ParameterSetArray( MP4BytesProperty* pValueProperty,
+                                       uint32_t headerCount,
+                                       uint8_t*** pppHeaders,
+                                       uint32_t** ppHeaderSizes )
+{
+    size_t arrayCount = (size_t)headerCount + 1;
+    if (arrayCount < (size_t)headerCount ||
+            arrayCount > (SIZE_MAX / sizeof(uint8_t*)) ||
+            arrayCount > (SIZE_MAX / sizeof(uint32_t))) {
+        throw new Exception("too many H.264 parameter sets",
+                            __FILE__, __LINE__, __FUNCTION__);
+    }
+
+    uint8_t** ppHeaders =
+        (uint8_t**)MP4Calloc(arrayCount * sizeof(uint8_t*));
+    uint32_t* pHeaderSizes =
+        (uint32_t*)MP4Calloc(arrayCount * sizeof(uint32_t));
+
+    try {
+        for (uint32_t i = 0; i < headerCount; ++i) {
+            pValueProperty->GetValue(&(ppHeaders[i]), &(pHeaderSizes[i]), i);
+        }
+    } catch (Exception* x) {
+        FreeH264ParameterSetArray(ppHeaders, pHeaderSizes);
+        throw x;
+    }
+
+    *pppHeaders = ppHeaders;
+    *ppHeaderSizes = pHeaderSizes;
+}
+
 MP4File::MP4File( ) :
     m_file             ( NULL )
     , m_fileOriginalSize ( 0 )
@@ -3659,9 +3702,12 @@ void MP4File::GetTrackH264SeqPictHeaders (MP4TrackId trackId,
         uint8_t ***pppPictHeader,
         uint32_t **ppPictHeaderSize)
 {
-    uint32_t count;
     const char *format;
     MP4Atom *avcCAtom;
+    uint8_t **ppSeqHeader = NULL;
+    uint32_t *pSeqHeaderSize = NULL;
+    uint8_t **ppPictHeader = NULL;
+    uint32_t *pPictHeaderSize = NULL;
 
     *pppSeqHeader = NULL;
     *pppPictHeader = NULL;
@@ -3679,6 +3725,12 @@ void MP4File::GetTrackH264SeqPictHeaders (MP4TrackId trackId,
         // huh?  unknown track format
         return;
 
+    if (avcCAtom == NULL) {
+        log.errorf("%s: \"%s\": Could not find avcC atom",
+                   __FUNCTION__, GetFilename().c_str());
+        return;
+    }
+
     MP4BitfieldProperty *pSeqCount;
     MP4IntegerProperty *pSeqLen, *pPictCount, *pPictLen;
     MP4BytesProperty *pSeqVal, *pPictVal;
@@ -3692,23 +3744,10 @@ void MP4File::GetTrackH264SeqPictHeaders (MP4TrackId trackId,
         log.errorf("%s: \"%s\": Could not find avcC properties", __FUNCTION__, GetFilename().c_str());
         return ;
     }
-    uint8_t **ppSeqHeader =
-        (uint8_t **)malloc((pSeqCount->GetValue() + 1) * sizeof(uint8_t *));
-    if (ppSeqHeader == NULL) return;
-    *pppSeqHeader = ppSeqHeader;
-
-    uint32_t *pSeqHeaderSize =
-        (uint32_t *)malloc((pSeqCount->GetValue() + 1) * sizeof(uint32_t *));
-
-    if (pSeqHeaderSize == NULL) return;
-
-    *ppSeqHeaderSize = pSeqHeaderSize;
-    for (count = 0; count < pSeqCount->GetValue(); count++) {
-        pSeqVal->GetValue(&(ppSeqHeader[count]), &(pSeqHeaderSize[count]),
-                          count);
-    }
-    ppSeqHeader[count] = NULL;
-    pSeqHeaderSize[count] = 0;
+    ReadH264ParameterSetArray(pSeqVal,
+                              pSeqCount->GetValue(),
+                              &ppSeqHeader,
+                              &pSeqHeaderSize);
 
     if ((avcCAtom->FindProperty("avcC.numOfPictureParameterSets",
                                 (MP4Property **)&pPictCount) == false) ||
@@ -3716,29 +3755,26 @@ void MP4File::GetTrackH264SeqPictHeaders (MP4TrackId trackId,
                                     (MP4Property **)&pPictLen) == false) ||
             (avcCAtom->FindProperty("avcC.pictureEntries.pictureParameterSetNALUnit",
                                     (MP4Property **)&pPictVal) == false)) {
+        FreeH264ParameterSetArray(ppSeqHeader, pSeqHeaderSize);
         log.errorf("%s: \"%s\": Could not find avcC picture table properties",
                    __FUNCTION__, GetFilename().c_str());
         return ;
     }
-    uint8_t
-    **ppPictHeader =
-        (uint8_t **)malloc((pPictCount->GetValue() + 1) * sizeof(uint8_t *));
-    if (ppPictHeader == NULL) return;
-    uint32_t *pPictHeaderSize =
-        (uint32_t *)malloc((pPictCount->GetValue() + 1)* sizeof(uint32_t *));
-    if (pPictHeaderSize == NULL) {
-        free(ppPictHeader);
-        return;
+
+    try {
+        ReadH264ParameterSetArray(pPictVal,
+                                  pPictCount->GetValue(),
+                                  &ppPictHeader,
+                                  &pPictHeaderSize);
+    } catch (Exception* x) {
+        FreeH264ParameterSetArray(ppSeqHeader, pSeqHeaderSize);
+        throw x;
     }
+
+    *pppSeqHeader = ppSeqHeader;
+    *ppSeqHeaderSize = pSeqHeaderSize;
     *pppPictHeader = ppPictHeader;
     *ppPictHeaderSize = pPictHeaderSize;
-
-    for (count = 0; count < pPictCount->GetValue(); count++) {
-        pPictVal->GetValue(&(ppPictHeader[count]), &(pPictHeaderSize[count]),
-                           count);
-    }
-    ppPictHeader[count] = NULL;
-    pPictHeaderSize[count] = 0;
     return ;
 }
 

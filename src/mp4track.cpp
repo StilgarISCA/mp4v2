@@ -998,10 +998,15 @@ uint64_t MP4Track::GetSampleFileOffset(MP4SampleId sampleId)
     if ( samplesPerChunk == 0u )
        throw new Exception( "Invalid number of samples in stsc entry", __FILE__, __LINE__, __FUNCTION__ );
 
+    uint64_t chunkIdOffset =
+        (uint64_t)(sampleId - firstSample) / samplesPerChunk;
+    if (chunkIdOffset > (uint64_t)UINT32_MAX - firstChunk) {
+        throw new Exception( "Sample chunk index overflow", __FILE__, __LINE__, __FUNCTION__ );
+    }
+
     // chunkId tells which is the absolute chunk number that this sample
     // is stored in.
-    MP4ChunkId chunkId = firstChunk +
-                         ((sampleId - firstSample) / samplesPerChunk);
+    MP4ChunkId chunkId = firstChunk + (MP4ChunkId)chunkIdOffset;
 
     // chunkOffset is the file offset (absolute) for the start of the chunk
     uint64_t chunkOffset = m_pChunkOffsetProperty->GetValue(chunkId - 1);
@@ -1010,9 +1015,17 @@ uint64_t MP4Track::GetSampleFileOffset(MP4SampleId sampleId)
         sampleId - ((sampleId - firstSample) % samplesPerChunk);
 
     // need cumulative samples sizes from firstSample to sampleId - 1
-    uint32_t sampleOffset = 0;
+    uint64_t sampleOffset = 0;
     for (MP4SampleId i = firstSampleInChunk; i < sampleId; i++) {
-        sampleOffset += GetSampleSize(i);
+        uint32_t sampleSize = GetSampleSize(i);
+        if (sampleOffset > UINT64_MAX - sampleSize) {
+            throw new Exception( "Sample offset overflow", __FILE__, __LINE__, __FUNCTION__ );
+        }
+        sampleOffset += sampleSize;
+    }
+
+    if (chunkOffset > UINT64_MAX - sampleOffset) {
+        throw new Exception( "Sample file offset overflow", __FILE__, __LINE__, __FUNCTION__ );
     }
 
     return chunkOffset + sampleOffset;

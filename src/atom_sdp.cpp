@@ -36,12 +36,13 @@ void MP4SdpAtom::Read()
 {
     // read sdp string, length is implicit in size of atom
     uint64_t size = GetEnd() - m_File.GetPosition();
-    char* data = (char*)MP4Malloc(size + 1);
+    uint32_t size32 = MP4ConvertToUInt32(size, "sdp atom payload size");
+    char* data = (char*)MP4Malloc(size32 + 1);
     ASSERT(data != NULL);
     try
     {
-       m_File.ReadBytes( (uint8_t*)data, size );
-       data[size] = '\0';
+       m_File.ReadBytes( (uint8_t*)data, size32 );
+       data[size32] = '\0';
        ( (MP4StringProperty*)m_pProperties[0] )->SetValue( data );
        MP4Free( data );
     }

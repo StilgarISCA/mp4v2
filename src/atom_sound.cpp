@@ -116,7 +116,8 @@ void MP4SoundAtom::Read()
         m_pProperties.Delete(0);
 
         if (ATOMID(GetType()) == ATOMID("alac")) {
-            AddProperty(new MP4BytesProperty(*this, "decoderConfig", m_size));
+            AddProperty(new MP4BytesProperty(*this, "decoderConfig",
+                                            MP4ConvertToUInt32(m_size, "alac decoder config size")));
             ReadProperties();
         }
         if (m_pChildAtomInfos.Size() > 0) {

@@ -3145,8 +3145,9 @@ bool MP4File::GetTrackAtomData(MP4TrackId trackId, const char *name, uint8_t ** 
    SetPosition(pAtom->GetStart() + 4 + 4);
 
    uint64_t atomSize = pAtom->GetSize();
-   uint8_t * data = (uint8_t *)malloc(atomSize);
-   ReadBytes( data, atomSize );
+   uint32_t atomSize32 = MP4ConvertToUInt32(atomSize, "track atom data size");
+   uint8_t * data = (uint8_t *)malloc(atomSize32);
+   ReadBytes( data, atomSize32 );
    *outAtomData = data;
    *outDataSize = atomSize;
    return true;

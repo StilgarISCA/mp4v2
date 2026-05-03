@@ -87,6 +87,13 @@ inline void* MP4Realloc(void* p, uint32_t newSize) {
 uint32_t STRTOINT32( const char* );
 void     INT32TOSTR( uint32_t, char* );
 
+/// @brief Convert a 64-bit byte count to 32-bit only when it fits exactly.
+///
+/// @param value Value to narrow.
+/// @param context Description of the value being narrowed.
+/// @return Narrowed 32-bit value.
+uint32_t MP4ConvertToUInt32( uint64_t value, const char* context );
+
 MP4Timestamp MP4GetAbsTimestamp();
 
 uint64_t MP4ConvertTime(uint64_t t,

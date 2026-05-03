@@ -55,6 +55,17 @@ bool MP4NameFirstMatches(const char* s1, const char* s2)
     return true;
 }
 
+uint32_t MP4ConvertToUInt32( uint64_t value, const char* context )
+{
+    if (value > UINT32_MAX) {
+        ostringstream oss;
+        oss << context << " exceeds 32-bit limit: " << value;
+        throw new Exception(oss.str(), __FILE__, __LINE__, __FUNCTION__);
+    }
+
+    return static_cast<uint32_t>(value);
+}
+
 bool MP4NameFirstIndex(const char* s, uint32_t* pIndex)
 {
     if (s == NULL) {

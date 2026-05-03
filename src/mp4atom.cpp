@@ -192,7 +192,8 @@ MP4Atom* MP4Atom::ReadAtom(MP4File& file, MP4Atom* pParentAtom)
 
         if (dataSize > 0) {
             pAtom->AddProperty(
-                new MP4BytesProperty(*pAtom, "data", dataSize));
+                new MP4BytesProperty(*pAtom, "data",
+                                     MP4ConvertToUInt32(dataSize, "atom payload size")));
         }
     }
 

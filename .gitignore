@@ -117,4 +117,38 @@ DerivedData
 .DS_Store
 xcuserdata
 
+# =========================
+# Autotools / libtool build outputs
+# =========================
+
+/Makefile
+/config.log
+/config.status
+/libtool
+/site.exp
+
+**/.deps/
+**/.dirstamp
+**/.libs/
+
+*.dSYM
+*.gch
+*.la
+*.lo
+*.o
+
+/doc/man/man1/*.1
+/libplatform/stamp-h1
+/project/project.m4
+
+# Built utilities
+/mp4art
+/mp4chaps
+/mp4extract
+/mp4file
+/mp4info
+/mp4subtitle
+/mp4tags
+/mp4track
+/mp4trackdump
 
